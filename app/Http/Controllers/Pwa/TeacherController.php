@@ -757,8 +757,9 @@ class TeacherController extends Controller
                     $title = "Мини-ВПР {$grade} класс";
                 } elseif ($this->isEgeGrade($student)) {
                     // Десятым и одиннадцатым раньше прилетал ОГЭ — их экзамен ЕГЭ.
-                    $variant = $this->buildEgePool()->getOrCreateVariant($student);
-                    $title = 'Вариант ЕГЭ';
+                    $level = $student->ege_level ?? EgeTaskDataService::LEVEL_PROF;
+                    $variant = $this->buildEgePool($level)->getOrCreateVariant($student);
+                    $title = $variant->title;
                 } else {
                     $variant = $this->poolService->getOrCreateVariant($student, 'mixed');
                     $title = 'Мини-вариант ОГЭ';
@@ -1207,9 +1208,9 @@ class TeacherController extends Controller
         return $grade >= 10 && $grade <= 11;
     }
 
-    private function buildEgePool(): EgeVariantPoolService
+    private function buildEgePool(string $level): EgeVariantPoolService
     {
-        $taskData = app(EgeTaskDataService::class);
+        $taskData = new EgeTaskDataService($level);
 
         return new EgeVariantPoolService($taskData, new EgeVariantBuilderService($taskData));
     }
