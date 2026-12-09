@@ -468,7 +468,6 @@
 
         <form method="POST" action="/homework/assign" @submit="handleAssignSubmit($event)">
           @csrf
-          <input type="hidden" name="student_id" :value="assignStudentId">
 
           <div class="fv-option" style="cursor:pointer" @click="$refs.typeMiniVariant.checked = true; selectedType = 'mini_variant'">
             <div class="fv-opt-icon">📝</div>
@@ -554,12 +553,12 @@
             </template>
           </div>
 
-          <div x-show="selectedType === 'topic_photo_practice'" x-cloak style="margin-top:12px;">
+          <div style="margin-top:12px;">
             <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:6px;">Ученики</label>
             <div class="student-pick-list">
               @foreach($allStudents as $student)
                 <label class="student-pick">
-                  <input type="checkbox" name="student_ids[]" value="{{ $student->id }}" :checked="assignStudentIds.includes({{ $student->id }})">
+                  <input type="checkbox" name="student_ids[]" value="{{ $student->id }}" x-model.number="assignStudentIds">
                   <span>{{ $student->student_alias ?? $student->name }}</span>
                 </label>
               @endforeach
@@ -644,10 +643,9 @@ function teacherHw() {
     tab: 'new',
     showAssign: false,
     showLink: false,
-    assignStudentId: null,
     assignStudentIds: [],
     assignName: '',
-    selectedType: 'full_variant',
+    selectedType: 'mini_variant',
     linkEvriumName: '',
     linkTimeStart: '',
     linkTimeEnd: '',
@@ -664,38 +662,35 @@ function teacherHw() {
     studentGrades: @json($studentGrades ?? (object) []),
 
     assignStudentGrade() {
-      if (!this.assignStudentId) return null;
-      const g = this.studentGrades[this.assignStudentId];
-      return typeof g === 'number' ? g : null;
-    },
-
-    isAssignVpr() {
-      const g = this.assignStudentGrade();
-      return g !== null && g >= 5 && g <= 8;
+      if (this.assignStudentIds.length !== 1) return null;
+      return this.studentGrades[this.assignStudentIds[0]] ?? null;
     },
 
     miniVariantTitle() {
       const g = this.assignStudentGrade();
-      if (g !== null && g >= 5 && g <= 8) return `Мини-ВПР ${g} класс`;
+      if (g === null) return 'Вариант по классу ученика';
+      if (g >= 5 && g <= 8) return `Мини-ВПР ${g} класс`;
+      if (g === 10 || g === 11) return 'Вариант ЕГЭ';
       return 'Мини-вариант ОГЭ';
     },
 
     miniVariantDesc() {
-      return this.isAssignVpr()
-        ? 'Короткий вариант ВПР, автоматически сгенерирован под класс ученика'
-        : '7 задач (4 алгебра + 3 геометрия), автоматически сгенерирован';
+      const g = this.assignStudentGrade();
+      if (g === null) return 'Каждому ученику — свой вариант по классу и уровню экзамена';
+      if (g === 10 || g === 11) return 'Базовый или профильный — по уровню ЕГЭ в профиле ученика';
+      if (g >= 5 && g <= 8) return 'Короткий вариант ВПР, автоматически сгенерирован под класс ученика';
+      return '7 задач (4 алгебра + 3 геометрия), автоматически сгенерирован';
     },
 
     /** Резервная выдача: ученика выбираем прямо в шторке. */
     openAssignAny() {
-      this.assignStudentId = null;
       this.assignStudentIds = [];
       this.assignName = 'выбранных учеников';
+      this.resetAssignForm();
       this.showAssign = true;
     },
 
     openAssign(studentId, name) {
-      this.assignStudentId = studentId;
       this.assignStudentIds = [studentId];
       this.assignName = name;
       this.resetAssignForm();
@@ -704,7 +699,6 @@ function teacherHw() {
 
     openAssignMany(studentIds, name) {
       const ids = (studentIds || []).filter(Boolean);
-      this.assignStudentId = ids[0] || null;
       this.assignStudentIds = ids;
       this.assignName = name;
       this.resetAssignForm();

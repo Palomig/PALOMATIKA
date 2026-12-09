@@ -32,21 +32,21 @@ class LessonAndHomeworkForAllGradesTest extends TestCase
         $this->seedEgeTopic('01');
     }
     /**
-     * Минимальная тема профиля ЕГЭ в БД.
+     * Минимальная тема банка ЕГЭ в БД.
      *
      * Раньше эти тесты обходились файлами `storage/app/tasks/ege/topic_NN.json`:
      * сервис откатывался на них, когда темы не было в базе. Откат убран —
      * на переходе к нумерации КИМ 2027 он поднимал содержимое 2026 года под
      * новыми пустыми номерами, — поэтому данные заводим явно.
      */
-    private function seedEgeTopic(string $topic): void
+    private function seedEgeTopic(string $topic, string $bank = 'ege'): void
     {
         TaskTopic::create([
-            'bank' => 'ege', 'grade' => null, 'topic' => $topic,
+            'bank' => $bank, 'grade' => null, 'topic' => $topic,
             'payload' => ['topic_id' => $topic, 'meta' => ['title' => "Задание {$topic}"]],
         ]);
         $group = TaskGroup::create([
-            'bank' => 'ege', 'grade' => null, 'topic' => $topic,
+            'bank' => $bank, 'grade' => null, 'topic' => $topic,
             'block_number' => 1, 'block_title' => 'ФИПИ', 'zadanie_number' => 1,
             'position' => 0, 'instruction' => 'Решите', 'type' => 'fipi',
             'payload' => ['instruction' => 'Решите', 'type' => 'fipi', 'status' => 'production'],
@@ -193,9 +193,15 @@ class LessonAndHomeworkForAllGradesTest extends TestCase
         $this->assertSame(['5 класс', '6 класс', '7 класс', '8 класс', '9 ОГЭ', '10–11 ЕГЭ (П)'], $labels);
     }
 
-    public function test_senior_student_gets_ege_variant_not_oge(): void
+    #[\PHPUnit\Framework\Attributes\TestWith([null, 'prof', 'П'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['base', 'base', 'Б'])]
+    public function test_senior_student_gets_ege_variant_for_their_level(?string $preference, string $level, string $mark): void
     {
         $eleventh = $this->student(11);
+        if ($preference !== null) {
+            $this->seedEgeTopic('21', 'ege_b');
+            $eleventh->update(['ege_level' => $preference]);
+        }
 
         $this->actingAs($this->teacher)->post('https://teacher.' . config('app.base_domain') . '/homework/assign', [
             'student_id' => $eleventh->id,
@@ -204,9 +210,10 @@ class LessonAndHomeworkForAllGradesTest extends TestCase
 
         $homework = Homework::latest('id')->first();
         $this->assertNotNull($homework);
-        $this->assertSame('Вариант ЕГЭ', $homework->title);
 
         $variant = OgeVariant::where('hash', $homework->variant_hash)->firstOrFail();
+        $this->assertSame($level, $variant->level);
+        $this->assertSame("Вариант ЕГЭ ({$mark})", $homework->title);
         $this->assertSame('ege', $variant->exam_type, 'Одиннадцатикласснику ушёл не тот экзамен');
     }
 

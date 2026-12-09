@@ -123,16 +123,18 @@ class LessonHomeworkSuggestionServiceTest extends TestCase
         $this->assertTrue($groups[1]['no_analogs']);
     }
 
-    public function test_ege_suggestion_carries_condition_markup_with_drawing(): void
+    #[\PHPUnit\Framework\Attributes\TestWith(['ege'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['ege_b'])]
+    public function test_ege_suggestion_carries_condition_markup_with_drawing(string $bank): void
     {
         // У ЕГЭ числа векторов и графиков есть только на рисунке: без разметки
         // карточки аналогов в окне домашки не отличались друг от друга.
         TaskTopic::create([
-            'bank' => 'ege', 'grade' => null, 'topic' => '02',
+            'bank' => $bank, 'grade' => null, 'topic' => '02',
             'payload' => ['topic_id' => '02', 'meta' => ['title' => 'Векторы']],
         ]);
         $group = TaskGroup::create([
-            'bank' => 'ege', 'grade' => null, 'topic' => '02',
+            'bank' => $bank, 'grade' => null, 'topic' => '02',
             'block_number' => 1, 'block_title' => 'ФИПИ', 'zadanie_number' => 2,
             'position' => 0, 'instruction' => 'Векторы', 'type' => 'fipi',
             'payload' => ['instruction' => 'Векторы', 'type' => 'fipi', 'status' => 'production'],
@@ -152,12 +154,13 @@ class LessonHomeworkSuggestionServiceTest extends TestCase
 
         $svc = $this->lessonService();
         $session = $svc->createAdhoc($this->teacher());
-        $svc->addTask($session, 'ege', ['topic_id' => '02', 'zadanie_number' => 2, 'task_id' => 1]);
+        $svc->addTask($session, $bank, ['topic_id' => '02', 'zadanie_number' => 2, 'task_id' => 1]);
         $svc->start($session);
 
         $groups = $this->suggestionService()->suggestionsFor($session->fresh());
 
         $this->assertCount(1, $groups[0]['suggestions']);
+        $this->assertSame($bank, $groups[0]['suggestions'][0]['bank']);
         $this->assertStringContainsString('/ege-bank/img/V/2.png', (string) $groups[0]['suggestions'][0]['preview_html']);
     }
 }
